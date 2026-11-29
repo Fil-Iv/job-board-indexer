@@ -204,3 +204,75 @@ async def vacuum_full(
         auto = await conn.execution_options(isolation_level="AUTOCOMMIT")
         for table in tables:
             await auto.exec_driver_sql(f"VACUUM (FULL, ANALYZE) {table}")
+
+
+@dataclass(frozen=True, slots=True)
+class CompactionReport:
+    before: DbSize
+    after: DbSize
+    #: Heap, TOAST and per-index sizes of ``jobs`` before compacting, plus its row counts.
+    breakdown: str
+
+
+async def jobs_breakdown(session: AsyncSession) -> str:
+    """Where the space of ``jobs`` goes, to tell bloat apart from data growth."""
+    heap, toast, indexes = (
+        await session.execute(
+            text(
+                "SELECT pg_relation_size(c.oid),"
+                " coalesce(pg_total_relation_size(nullif(c.reltoastrelid, 0)), 0),"
+                " pg_indexes_size(c.oid) FROM pg_class c WHERE c.oid = 'jobs'::regclass"
+            )
+        )
+    ).one()
+    lines = [
+        f"jobs: heap {heap / MB:.1f} MB, toast {toast / MB:.1f} MB, indexes {indexes / MB:.1f} MB"
+    ]
+    lines += [f"  {name}: {size / MB:.1f} MB" for name, size in await _job_indexes(session)]
+    counts = await session.execute(select(Job.status, func.count()).group_by(Job.status))
+    lines.append("  rows: " + ", ".join(f"{n} {status.value}" for status, n in counts))
+    return "\n".join(lines)
+
+
+async def _job_indexes(session: AsyncSession) -> list[tuple[str, int]]:
+    """(quoted name, bytes) of every index on ``jobs``, smallest first."""
+    rows = await session.execute(
+        text(
+            "SELECT indexrelid::regclass::text, pg_relation_size(indexrelid) FROM pg_index"
+            " WHERE indrelid = 'jobs'::regclass ORDER BY 2"
+        )
+    )
+    return [(str(name), int(size)) for name, size in rows]
+
+
+async def compact(engine: AsyncEngine, above_mb: float) -> CompactionReport | None:
+    """Rebuild bloated tables when the database is larger than ``above_mb``; else ``None``.
+
+    Every crawl updates every open posting, which leaves dead space in the table, its TOAST
+    data and its indexes that plain (auto)vacuum never returns to the file system. No row
+    is changed or deleted.
+
+    A rebuild needs room for the new copy beside the old one, so the order matters: the
+    indexes of ``jobs`` one at a time (smallest first), then the small tables, and ``jobs``
+    last, when the most space has been freed. Each statement locks its table: run it when
+    no crawl is writing; searches wait while ``jobs`` is rewritten.
+    """
+    async with AsyncSession(engine) as session:
+        before = await db_size(session)
+        if before.database_mb <= above_mb:
+            return None
+        breakdown = await jobs_breakdown(session)
+        indexes = [name for name, _ in await _job_indexes(session)]
+    async with engine.connect() as conn:
+        auto = await conn.execution_options(isolation_level="AUTOCOMMIT")
+        # Hosted Postgres roles often have a statement timeout shorter than a rewrite.
+        await auto.exec_driver_sql("SET statement_timeout = 0")
+        try:
+            for name in indexes:
+                await auto.exec_driver_sql(f"REINDEX INDEX {name}")
+            for table in ("job_changes", "fetch_runs", "jobs"):
+                await auto.exec_driver_sql(f"VACUUM (FULL, ANALYZE) {table}")
+        finally:
+            await auto.exec_driver_sql("RESET statement_timeout")
+    async with AsyncSession(engine) as session:
+        return CompactionReport(before, await db_size(session), breakdown)

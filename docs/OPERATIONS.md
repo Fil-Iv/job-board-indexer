@@ -131,6 +131,7 @@ until they close and are pruned.
 ```sh
 $CLI db-size                        # total + per table (sizes include indexes and TOAST)
 $CLI db-size --markdown --warn-above-mb 400 --fail-above-mb 450
+$CLI db-compact --above-mb 400      # rebuild bloated tables (locks them briefly)
 $CLI prune                          # uses the *_RETENTION_DAYS settings
 $CLI prune --closed-days 7 --changes-days 30 --runs-days 14
 ```
@@ -139,7 +140,14 @@ $CLI prune --closed-days 7 --changes-days 30 --runs-days 14
 recomputes their content hash, so the next crawl sees no change), drops description
 values from `job_changes`, and then runs `VACUUM FULL` once: Postgres reuses the space
 of deleted rows but only gives it back to the file system (what Supabase counts) after a
-`VACUUM FULL`. Approaching the limit: lower `MAX_JOBS_PER_SOURCE` or the retention
+`VACUUM FULL`.
+
+Crawls also bloat the database: every open posting is updated on each crawl, and the dead
+space in `jobs`, its TOAST data and its indexes is not returned by autovacuum (2026-11-28:
+478 MB for ≈ 55,000 postings, ≈ 8.3 KB each). `db-compact --above-mb 400` (a step of the
+crawl workflow's `finalize` job) then rebuilds the indexes and tables. It deletes nothing,
+but locks each table while rewriting it, so searches wait meanwhile; do not run it during a
+crawl. It needs temporary disk space for the copy being built. Approaching the limit: lower `MAX_JOBS_PER_SOURCE` or the retention
 days, remove big boards, or move to a paid tier ([below](#paid-upgrade-path)).
 
 ## Add a source

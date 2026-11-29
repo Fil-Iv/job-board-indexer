@@ -9,7 +9,7 @@
 #                shards (all sources of a platform in one shard: per-host rate limits)
 #   crawl (N) -> one matrix job per shard, each stopped by a deadline well before the
 #                job timeout; unfinished boards resume from their checkpoint next time
-#   finalize  -> prune, dedup, db-size check (fails loudly near the 500 MB limit),
+#   finalize  -> prune, dedup, compaction when large, db-size check (fails loudly near the 500 MB limit),
 #                job summary with counts
 #
 # Setup: docs/DEPLOY.md (secret DATABASE_URL = Supabase *session* pooler, port 5432).
@@ -172,6 +172,10 @@ jobs:
         run: python -m jobindex.cli prune
       - name: Dedup
         run: python -m jobindex.cli dedup
+      # Crawls bloat the tables; rebuild them before the size budget is reached. All
+      # crawl jobs have ended by now; searches wait while `jobs` is rewritten.
+      - name: Compact the database (only above DB_WARN_MB)
+        run: python -m jobindex.cli db-compact --above-mb "$DB_WARN_MB"
       - name: Check career pages queued via /add (robots.txt, platform, dry-run count)
         run: python -m jobindex.cli check-pending --limit 20
       - name: Database access audit (RLS on, nothing for anon/authenticated)

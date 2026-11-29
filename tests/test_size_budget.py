@@ -354,3 +354,20 @@ async def test_prune_command_compacts_and_vacuums(
     assert "trimmed 1 descriptions" in capsys.readouterr().out
     assert await asyncio.to_thread(main, ["prune"], fake_registry) == 0  # nothing left to do
     assert "trimmed 0 descriptions" in capsys.readouterr().out
+
+
+@pytest.mark.usefixtures("settings_env")
+async def test_db_compact_cli(session: AsyncSession, capsys: pytest.CaptureFixture[str]) -> None:
+    source_id = await _source(session)
+    session.add(Job(source_id=source_id, external_id="1", title="T", content_hash="x"))
+    await session.commit()
+
+    assert await asyncio.to_thread(main, ["db-compact", "--above-mb", "100000"]) == 0
+    assert "nothing to do" in capsys.readouterr().out
+    assert await asyncio.to_thread(main, ["db-compact"]) == 0
+    out = capsys.readouterr().out
+    assert "rows: 1 open" in out
+    assert "ix_jobs_search_vector" in out
+    assert "db-compact: " in out
+    assert " MB -> " in out
+    assert await session.scalar(select(func.count()).select_from(Job)) == 1

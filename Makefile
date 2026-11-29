@@ -2,7 +2,7 @@ COMPOSE ?= docker compose
 RUN     := $(COMPOSE) run --rm app
 PROD    := docker compose -f docker-compose.prod.yml --env-file .env.prod
 
-.PHONY: help up down logs migrate test test-live lint format seed-demo demo-sources db-size prune crawl dedup dedup-report fill-rates coverage parser-fingerprint coverage-snapshot shell \
+.PHONY: help up down logs migrate test test-live lint format seed-demo demo-sources db-size db-compact prune crawl dedup dedup-report fill-rates coverage parser-fingerprint coverage-snapshot shell \
         prod-up prod-down prod-logs prod-backup
 
 help:  ## List targets
@@ -43,6 +43,9 @@ demo-sources:  ## Regenerate coverage/demo_sources.yaml (small boards for the ho
 
 db-size:  ## Database and table sizes (ARGS="--fail-above-mb 450")
 	$(RUN) python -m jobindex.cli db-size $(ARGS)
+
+db-compact:  ## Rebuild bloated tables (ARGS="--above-mb 400"; locks them briefly)
+	$(RUN) python -m jobindex.cli db-compact $(ARGS)
 
 prune:  ## Delete old closed postings / job_changes / fetch_runs (ARGS="--closed-days 14")
 	$(RUN) python -m jobindex.cli prune $(ARGS)

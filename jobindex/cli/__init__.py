@@ -61,6 +61,7 @@ from jobindex.dedup import run_dedup
 from jobindex.http import FetchError, HttpClient
 from jobindex.intake import process_pending
 from jobindex.maintenance import (
+    compact,
     compact_descriptions,
     db_size,
     prune,
@@ -163,6 +164,10 @@ def _build_parser() -> argparse.ArgumentParser:
     size.add_argument("--warn-above-mb", type=float, metavar="MB", help="warn if larger")
     size.add_argument(
         "--fail-above-mb", type=float, metavar="MB", help="exit 1 if the database is larger"
+    )
+    shrink = sub.add_parser("db-compact", help="rebuild bloated tables (locks them briefly)")
+    shrink.add_argument(
+        "--above-mb", type=float, default=0, metavar="MB", help="only if the database is larger"
     )
     sub.add_parser(
         "db-security", help="audit RLS and grants (exit 1 if anon/authenticated can reach data)"
@@ -439,6 +444,17 @@ async def run_prune(
     return 0
 
 
+async def run_compact(engine: AsyncEngine, above_mb: float) -> int:
+    report = await compact(engine, above_mb)
+    if report is None:
+        print(f"db-compact: database is not above {above_mb:g} MB, nothing to do")
+        return 0
+    print(report.breakdown)
+    print(render_db_size(report.before), end="")
+    print(f"db-compact: {report.before.database_mb:.1f} MB -> {report.after.database_mb:.1f} MB")
+    return 0
+
+
 async def set_company(
     session_factory: async_sessionmaker[AsyncSession], source_id: int, name: str
 ) -> int:
@@ -654,6 +670,8 @@ async def _run(args: argparse.Namespace, registry: Registry) -> int:
             return await report_db_size(
                 session_factory, args.markdown, args.fail_above_mb, args.warn_above_mb
             )
+        if args.command == "db-compact":
+            return await run_compact(engine, args.above_mb)
         if args.command == "db-security":
             return await db_security(session_factory)
         if args.command == "crawl-due":
