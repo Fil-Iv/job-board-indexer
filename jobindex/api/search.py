@@ -171,13 +171,23 @@ async def search(session: AsyncSession, p: SearchParams) -> JobSearchOut:
         newest = func.max(func.coalesce(Job.posted_at, Job.first_seen_at))
         order = [newest.desc(), gid.desc()]
 
-    total = await session.scalar(select(func.count()).select_from(stmt.subquery())) or 0
+    # The total comes with the page (a window count over the groups), so the matching,
+    # the expensive part of a common one-word search, runs once instead of twice.
     offset = (p.page - 1) * p.size
-    page_ids = (
-        list(await session.scalars(stmt.order_by(*order).limit(p.size).offset(offset)))
+    rows = (
+        (
+            await session.execute(
+                stmt.add_columns(func.count().over()).order_by(*order).limit(p.size).offset(offset)
+            )
+        ).all()
         if offset < MAX_RESULT_WINDOW
         else []
     )
+    page_ids = [row[0] for row in rows]
+    if rows:
+        total = rows[0][1]
+    else:  # no match, past the last page or past the window: count on its own
+        total = await session.scalar(select(func.count()).select_from(stmt.subquery())) or 0
     openings = await load_openings(session, page_ids)
     return JobSearchOut(
         total=total,
