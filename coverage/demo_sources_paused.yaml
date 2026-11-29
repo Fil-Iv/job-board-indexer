@@ -1,0 +1,11 @@
+# Boards the hosted demo no longer crawls but keeps: the site refuses the hosted crawler,
+# while the connector works (coverage/blocked_by_site.yaml has the evidence). The crawl
+# workflow's seed step deactivates them; nothing is deleted:
+#     python -m jobindex.cli pause-sources --file coverage/demo_sources_paused.yaml
+# 2026-11-29: wpp.careersitecloud.com answers HTTP 403 to GitHub Actions (datacenter IPs).
+
+sources:
+- platform: careersitecloud
+  url: https://wpp.careersitecloud.com/pep
+- platform: careersitecloud
+  url: https://wpp.careersitecloud.com/akqa

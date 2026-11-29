@@ -14,7 +14,7 @@ offline [GeoNames](https://www.geonames.org) extract, CC BY 4.0, `scripts/make_c
 Reviewer walkthrough:
 [docs/DEMO.md](docs/DEMO.md).
 
-**The demo is capped by the free database tier, not by the product.** Hosted demo on free tiers (Supabase Free 500 MB), as of 2026-11-29: about 45,000 open openings from 421 boards on 68 platforms, at most 1,000 postings per board, database 274 MB after compaction (live numbers: [/stats](https://job-board-indexer.vercel.app/stats)). The same system indexes far more with a larger database (≈ 1.5 M jobs on Supabase Pro, full history on a VPS): see the scaling table in [docs/OPERATIONS.md#scaling](docs/OPERATIONS.md#scaling).
+**The demo is capped by the free database tier, not by the product.** Hosted demo on free tiers (Supabase Free 500 MB), as of 2026-11-29: about 45,000 open openings from 419 crawled boards, 68 working platforms (67 with open jobs in the demo; CareerSiteCloud refuses the hosted crawler), at most 1,000 postings per board, database 274 MB after compaction (live numbers: [/stats](https://job-board-indexer.vercel.app/stats)). The same system indexes far more with a larger database (≈ 1.5 M jobs on Supabase Pro, full history on a VPS): see the scaling table in [docs/OPERATIONS.md#scaling](docs/OPERATIONS.md#scaling).
 
 A job board indexer: pulls postings from ATS platforms (Greenhouse, Lever, Workday, …) and
 job-board platforms into one searchable, continuously updated PostgreSQL index.
@@ -146,7 +146,7 @@ for every example board, plus the plan for the remaining platforms (`coverage/pl
 | TriNet Hire | `app.trinethire.com/companies/{id}/jobs` + job pages (HTML) | Job-drop guard (no count) |
 | Trakstar Hire | `jsapi.recruiterbox.com/v1/openings?client_name={company}` | Former Recruiterbox |
 | Workable | `apply.workable.com/api/v1/widget/accounts/{account}?details=true` | One request |
-| Workday | `POST {host}/wday/cxs/{tenant}/{site}/jobs` + detail | 20/page, 2000-result cap split by facets, **resumable** |
+| Workday | `POST {host}/wday/cxs/{tenant}/{site}/jobs` + detail | 20/page, 2000-result cap split by facets, **resumable**; some `*.myworkdayjobs.com` boards answer the crawler 429 |
 | Dayforce | `jobs.dayforcehcm.com/{locale}/{namespace}/{site}` (headless browser) | Reads the job-search responses the page receives; checked against the site's total |
 | jobBoardHQ | `{board}/search` (headless browser) + JSON-LD job pages | Only boards the site lists in full (≤ 1,000 jobs) |
 | ejobsitesoftware.com | `{board}/rss/job.php` + JSON-LD job pages | Feed capped at 200 items: bigger boards fail the crawl |
@@ -184,7 +184,7 @@ custom domains):
 | FirstStage | listing page `{tenant}.firststage.co/jobs` checked against "N jobs open" | tenant; partial (one live board) |
 | JobKit | `{board}/sitemap.xml` | host; partial (one live board) |
 | Nodex | `{board}/sitemap.xml` | host (custom domains only); partial (one live board) |
-| CareerSiteCloud | paged list `{site}.careersitecloud.com/{view}` checked against the stated total | `host[/view]`; partial (one customer site, WPP; lists whose order shifts between pages are refused) |
+| CareerSiteCloud | paged list `{site}.careersitecloud.com/{view}` checked against the stated total | `host[/view]`; partial (one customer site, WPP; lists whose order shifts between pages are refused; verified locally, but the site answers 403 to the hosted crawler's datacenter IPs, so the demo does not crawl it) |
 
 Generic-connector safety: a posting whose `validThrough` passed, or whose page says it is
 closed/expired (or answers 404/410), is stored **closed** and not re-fetched until its

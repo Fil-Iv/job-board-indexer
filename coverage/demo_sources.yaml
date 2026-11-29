@@ -246,9 +246,9 @@ sources:
   url: https://apply.workable.com/skroutz/
   jobs: 8
 - platform: workday
-  url: https://nvidia.wd5.myworkdayjobs.com/NVIDIAExternalCareerSite
-  company: NVIDIA
-  jobs: 2796
+  url: https://wd3.myworkdaysite.com/recruiting/pwc/Global_Experienced_Careers
+  company: PwC
+  jobs: 3709
 - platform: zoho
   url: https://us-careers.zohorecruit.in/jobs/Careers
   jobs: 5
@@ -292,12 +292,6 @@ sources:
 - platform: jobmount
   url: https://jobnet.wacities.org/
   jobs: 91
-- platform: careersitecloud
-  url: https://wpp.careersitecloud.com/pep
-  jobs: 8
-- platform: careersitecloud
-  url: https://wpp.careersitecloud.com/akqa
-  jobs: 26
 - platform: jobboardcom
   url: https://jobs.acevo.org.uk/
   jobs: 14

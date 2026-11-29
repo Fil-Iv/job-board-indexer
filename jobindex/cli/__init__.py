@@ -104,6 +104,11 @@ def _build_parser() -> argparse.ArgumentParser:
     )
     retire.add_argument("--file", type=Path, required=True, help="same format as seed-demo")
 
+    pause = sub.add_parser(
+        "pause-sources", help="stop crawling the boards listed in a file (deletes nothing)"
+    )
+    pause.add_argument("--file", type=Path, required=True, help="same format as seed-demo")
+
     company = sub.add_parser("set-company", help="set a source's company name")
     company.add_argument("source_id", type=int)
     company.add_argument("name")
@@ -370,6 +375,40 @@ async def retire_sources(
             print(f"retired source {source.id} ({board.platform}/{board.board_identifier})")
         await session.commit()
     print(f"retire-sources: deleted {deleted} source(s) with {jobs} posting(s)")
+    return 0
+
+
+async def pause_sources(
+    session_factory: async_sessionmaker[AsyncSession], registry: Registry, path: Path
+) -> int:
+    """Stop crawling every board listed in ``path`` (``sources.active = false``); the
+    source, its postings and its run history stay. Idempotent: boards that are not
+    registered are skipped. For boards that refuse the hosted crawler."""
+    try:
+        entries = load_demo_sources(path)
+    except (OSError, ValueError, yaml.YAMLError) as exc:
+        print(f"error: {exc}", file=sys.stderr)
+        return 2
+    paused = 0
+    async with session_factory() as session:
+        for url, _ in entries:
+            board = registry.detect(url)
+            if board is None:
+                print(f"pause-sources: no platform matches {url}", file=sys.stderr)
+                continue
+            source = await session.scalar(
+                select(Source).where(
+                    Source.platform == board.platform,
+                    Source.board_identifier == board.board_identifier,
+                )
+            )
+            if source is None or not source.active:
+                continue
+            source.active = False
+            paused += 1
+            print(f"paused source {source.id} ({board.platform}/{board.board_identifier})")
+        await session.commit()
+    print(f"pause-sources: deactivated {paused} source(s), nothing deleted")
     return 0
 
 
@@ -682,6 +721,8 @@ async def _run(args: argparse.Namespace, registry: Registry) -> int:
             )
         if args.command == "crawl-summary":
             return await report_crawl_summary(session_factory, args.since)
+        if args.command == "pause-sources":
+            return await pause_sources(session_factory, registry, args.file)
         if args.command == "retire-sources":
             return await retire_sources(session_factory, registry, args.file)
         if args.command == "prune":

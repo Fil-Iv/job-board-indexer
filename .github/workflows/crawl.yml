@@ -101,6 +101,8 @@ jobs:
           python -m jobindex.cli retire-sources --file coverage/demo_sources_retired.yaml
           python -m jobindex.cli seed-demo --file coverage/demo_sources.yaml
           python -m jobindex.cli seed-demo --file coverage/demo_sources_extra.yaml
+          # Boards the hosted crawler is refused on: deactivated, nothing deleted.
+          python -m jobindex.cli pause-sources --file coverage/demo_sources_paused.yaml
       - name: Plan shards
         if: ${{ steps.due.outputs.due == 'true' }}
         id: plan

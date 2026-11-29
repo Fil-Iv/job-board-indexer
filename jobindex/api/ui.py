@@ -24,7 +24,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from jobindex.api.deps import SessionDep
 from jobindex.api.schemas import SENIORITY_LABELS, EmploymentType, Seniority, StatusFilter
 from jobindex.api.search import SearchParams, group_id, search
-from jobindex.catalog import platform_name
+from jobindex.catalog import platform_name, working_platforms
 from jobindex.config import get_settings
 from jobindex.currency import infer_currency
 from jobindex.models import Job, JobStatus, RemoteType, Source
@@ -42,6 +42,8 @@ def safe_url(url: str | None) -> str | None:
 
 
 templates.env.filters["safe_url"] = safe_url
+#: Platforms with a working connector (live or partial on /coverage).
+templates.env.globals["working_platforms"] = working_platforms()
 templates.env.filters["platform_name"] = platform_name
 templates.env.filters["local_currency"] = infer_currency
 

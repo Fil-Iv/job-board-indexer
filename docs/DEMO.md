@@ -5,7 +5,7 @@ or `curl`; steps 10–11 need Docker and `make` (README, *Quick start*).
 
 **Live demo: <https://job-board-indexer.vercel.app>** (Vercel + Supabase Postgres,
 refreshed by GitHub Actions every 6 h; see [DEPLOY.md](DEPLOY.md), part A). The hosted demo
-indexes 421 boards (~90 across all platforms + ~270 tech, cybersecurity and
+crawls 419 boards (~90 across all platforms + ~270 tech, cybersecurity and
 remote-first employers + ~50 employers hiring in Bulgaria and under-covered EU countries) with at most 1,000 postings each, so it stays inside the free
 tier ([size budget](OPERATIONS.md#size-budget)); the full audit ran on a local database
 with 43k postings ([CHALLENGE_CHECKLIST.md](CHALLENGE_CHECKLIST.md)).

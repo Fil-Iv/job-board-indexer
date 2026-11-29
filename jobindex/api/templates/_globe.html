@@ -77,7 +77,7 @@
       {% else %}
       <div class="hero-text">
         <h2 id="hero-title">The known world of work</h2>
-        <p class="lead">{{ "{:,}".format(stats.open_openings) }} open jobs from {{ stats.platforms|length }} job platforms, mapped in one index.</p>
+        <p class="lead">{{ "{:,}".format(stats.open_openings) }} open jobs from {{ stats.platforms|length }} of {{ working_platforms }} working job platforms, mapped in one index.</p>
         <p class="hint">Pick a country to browse it, or open the globe and follow a marker to a city's jobs.
           <a href="/browse">Browse by place →</a> · City positions: <a href="https://www.geonames.org" rel="noopener">GeoNames</a> (CC BY 4.0)</p>
       </div>

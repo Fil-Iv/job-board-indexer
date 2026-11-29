@@ -44,6 +44,11 @@ def platform_name(key: str | None) -> str:
     return platform_names().get(key, key)
 
 
+def working_platforms() -> int:
+    """Platforms with a working connector: ``live`` or ``partial``."""
+    return sum(p["status"] in ("live", "partial") for p in catalog()["platforms"])
+
+
 def _base_name(blocked_platform: str) -> str:
     """Platform name of a blocked entry: "SmartRecruiters (career pages)" -> "SmartRecruiters"."""
     return blocked_platform.split(" (")[0].strip()

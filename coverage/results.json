@@ -1100,11 +1100,11 @@
     },
     "https://wd3.myworkdaysite.com/recruiting/pwc/Global_Experienced_Careers": {
       "url": "https://wd3.myworkdaysite.com/recruiting/pwc/Global_Experienced_Careers",
-      "last_run_at": "2026-11-29T04:45:47+00:00",
+      "last_run_at": "2026-11-29T06:00:10+00:00",
       "last_status": "ok",
       "last_jobs_found": 3709,
       "last_error": null,
-      "last_success_at": "2026-11-29T04:45:47+00:00",
+      "last_success_at": "2026-11-29T06:00:10+00:00",
       "last_success_jobs": 3709
     },
     "https://workforcenow.adp.com/mascsr/default/mdf/recruitment/recruitment.html?cid=8d16626f-48ae-43f6-b57e-79339726ccf4&ccId=19000101_000001&lang=en_CA": {
@@ -1136,20 +1136,20 @@
     },
     "https://wpp.careersitecloud.com/akqa": {
       "url": "https://wpp.careersitecloud.com/akqa",
-      "last_run_at": "2026-11-29T04:41:24+00:00",
+      "last_run_at": "2026-11-29T05:51:06+00:00",
       "last_status": "ok",
       "last_jobs_found": 38,
       "last_error": null,
-      "last_success_at": "2026-11-29T04:41:24+00:00",
+      "last_success_at": "2026-11-29T05:51:06+00:00",
       "last_success_jobs": 38
     },
     "https://wpp.careersitecloud.com/pep": {
       "url": "https://wpp.careersitecloud.com/pep",
-      "last_run_at": "2026-11-29T04:41:21+00:00",
+      "last_run_at": "2026-11-29T05:51:04+00:00",
       "last_status": "ok",
       "last_jobs_found": 6,
       "last_error": null,
-      "last_success_at": "2026-11-29T04:41:21+00:00",
+      "last_success_at": "2026-11-29T05:51:04+00:00",
       "last_success_jobs": 6
     },
     "https://wsp.taleo.net/careersection/globalcareersection/jobsearch.ftl?lang=en": {

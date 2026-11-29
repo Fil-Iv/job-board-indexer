@@ -355,7 +355,8 @@ def _render_blocked(blocked: list[BlockedPlatform]) -> list[str]:
     lines = [
         "## Blocked by site",
         "",
-        f"{len(blocked)} platforms refuse at least part of what we need (source: "
+        f"{len({b.platform.split(' (')[0] for b in blocked})} platforms refuse at least part "
+        "of what we need (source: "
         "`coverage/blocked_by_site.yaml`; scope: platform = no allowed route, api = the "
         "JSON API is refused but HTML pages are open, tenant = only some employers/boards; "
         '"not used" = the site answers, but we decided not to use that route).',

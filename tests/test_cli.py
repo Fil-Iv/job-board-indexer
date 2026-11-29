@@ -6,7 +6,7 @@ import pytest
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
-from jobindex.cli import add_source, main, retire_sources, seed_demo
+from jobindex.cli import add_source, main, pause_sources, retire_sources, seed_demo
 from jobindex.connectors.base import RawJob
 from jobindex.connectors.registry import Registry
 from jobindex.models import FetchRun, FetchStatus, Job, Source
@@ -160,3 +160,27 @@ async def test_retire_sources(
     session.expire_all()
     assert (await session.scalars(select(Source.board_identifier))).all() == ["globex"]
     assert (await session.scalars(select(Job.external_id))).all() == ["g"]
+
+
+async def test_pause_sources(
+    fake_registry: Registry,
+    session_factory: async_sessionmaker[AsyncSession],
+    session: AsyncSession,
+    tmp_path: Path,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    session.add(Source(id=1, platform="fake", board_identifier="acme", base_url="https://a"))
+    await session.flush()
+    session.add(Job(source_id=1, external_id="1", title="Engineer", content_hash="1"))
+    await session.commit()
+    paused = tmp_path / "paused.yaml"
+    paused.write_text(
+        "sources:\n- url: https://jobs.fake.test/acme\n- url: https://jobs.fake.test/gone\n",
+        encoding="utf-8",
+    )
+    for expected in (1, 0):  # idempotent
+        assert await pause_sources(session_factory, fake_registry, paused) == 0
+        assert f"deactivated {expected} source(s), nothing deleted" in capsys.readouterr().out
+    session.expire_all()
+    assert (await session.scalars(select(Source.active))).all() == [False]
+    assert (await session.scalars(select(Job.external_id))).all() == ["1"]

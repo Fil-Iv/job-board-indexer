@@ -28,11 +28,11 @@
         <div class="cov-head">
           <span class="cov-name">{% if r.boards %}<a href="/?platform={{ r.key }}">{{ r.name }}</a>{% else %}{{ r.name }}{% endif %}</span>
           <i class="badge st-{{ r.status|replace(' ', '-') }}">{{ r.status }}</i>
-          <span class="cov-num">{% if r.boards %}<b>{{ "{:,}".format(r.open_jobs) }}</b> open jobs · {{ r.boards|length }} board{{ '' if r.boards|length == 1 else 's' }} · last crawl {{ date(r.last_success_at) }}{% elif r.status in ('live', 'partial') %}not in the demo index{% endif %}</span>
+          <span class="cov-num">{% if r.boards %}<b>{{ "{:,}".format(r.open_jobs) }}</b> open jobs · {{ r.boards|length }} board{{ '' if r.boards|length == 1 else 's' }} · last crawl {{ date(r.last_success_at) }}{% elif r.status in ('live', 'partial') and r.blocks %}not crawled by the demo: the site refuses its crawler{% elif r.status in ('live', 'partial') %}not in the demo index{% endif %}</span>
         </div>
         {% if r.partial %}<p class="cov-why">Partial: {{ r.partial }}</p>{% endif %}
         {% if r.boards or r.examples or r.blocks %}
-        <details{% if r.status == 'blocked' %} open{% endif %}>
+        <details{% if r.status == 'blocked' or (r.status == 'partial' and not r.boards and r.blocks) %} open{% endif %}>
           <summary>{% if r.boards %}Boards{% endif %}{% if r.boards and (r.examples or r.blocks) %}, {% endif %}{% if r.examples %}example runs{% endif %}{% if r.blocks %}{{ ', ' if r.boards or r.examples }}block evidence{% endif %}</summary>
           {% if r.boards %}
           <table class="cov-table">

@@ -82,9 +82,9 @@ async def status_page(request: Request, session: SessionDep) -> HTMLResponse:
     latest = [
         _run(*row)
         for row in await session.execute(
-            with_source.distinct(FetchRun.source_id).order_by(
-                FetchRun.source_id, FetchRun.started_at.desc(), FetchRun.id.desc()
-            )
+            with_source.where(Source.active.is_(True))  # paused boards are not crawled
+            .distinct(FetchRun.source_id)
+            .order_by(FetchRun.source_id, FetchRun.started_at.desc(), FetchRun.id.desc())
         )
     ]
     latest.sort(key=lambda r: (r.status != FetchStatus.FAILED.value, r.platform, r.board))

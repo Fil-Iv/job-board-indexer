@@ -106,6 +106,19 @@ blocked_by_site:
     impact: "Vendor site and unknown subdomains answer 403 incl. robots.txt; the customer site wpp.careersitecloud.com is open and used."
     evidence:
       - {url: "https://www.careersitecloud.com/", checked_at: "2026-11-07T06:16:08+00:00", http_status: 403, robots_url: "https://www.careersitecloud.com/robots.txt", robots_http_status: 403, robots_rule: null}
+  - platform: CareerSiteCloud (hosted crawler)
+    scope: tenant
+    impact: "The connector works (verified from a local machine), but wpp.careersitecloud.com answers 403 to the hosted crawler's datacenter IPs (GitHub Actions): 48 failed crawls in a row per board, none ever succeeded. The hosted demo no longer crawls these boards."
+    evidence:
+      - {url: "https://wpp.careersitecloud.com/pep", checked_at: "2026-11-29T04:25:40+00:00", http_status: 403, robots_url: "https://wpp.careersitecloud.com/robots.txt", robots_http_status: 200, robots_rule: null}
+      - {url: "https://wpp.careersitecloud.com/akqa", checked_at: "2026-11-29T04:25:07+00:00", http_status: 403, robots_url: "https://wpp.careersitecloud.com/robots.txt", robots_http_status: 200, robots_rule: null}
+  - platform: Workday
+    scope: tenant
+    impact: "*.myworkdayjobs.com boards answer 429 to the crawler: NVIDIA on 38 hosted crawls in a row (retired from the hosted demo; rate-limited = blocked), and on 2026-11-29 also NVIDIA, CrowdStrike and Adobe from a local machine. PwC on wd3.myworkdaysite.com completes and is crawled instead."
+    evidence:
+      - {url: "https://nvidia.wd5.myworkdayjobs.com/wday/cxs/nvidia/NVIDIAExternalCareerSite/jobs", checked_at: "2026-11-29T04:27:00+00:00", http_status: 429, robots_url: "https://nvidia.wd5.myworkdayjobs.com/robots.txt", robots_http_status: 200, robots_rule: null}
+      - {url: "https://crowdstrike.wd5.myworkdayjobs.com/wday/cxs/crowdstrike/crowdstrikecareers/jobs", checked_at: "2026-11-29T05:51:13+00:00", http_status: 429, robots_url: "https://crowdstrike.wd5.myworkdayjobs.com/robots.txt", robots_http_status: 200, robots_rule: null}
+      - {url: "https://adobe.wd5.myworkdayjobs.com/wday/cxs/adobe/external_experienced/jobs", checked_at: "2026-11-29T05:56:02+00:00", http_status: 429, robots_url: "https://adobe.wd5.myworkdayjobs.com/robots.txt", robots_http_status: 200, robots_rule: null}
   - platform: JobMount
     scope: tenant
     impact: "Vendor demo board disallows all; customer board jobnet.wacities.org is open."

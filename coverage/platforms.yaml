@@ -924,7 +924,7 @@
     "https://wd3.myworkdaysite.com/recruiting/pwc/Global_Experienced_Careers": "PwC"
   robots: allowed
   verified: 2026-11-07
-  notes: "Undocumented but public CXS JSON. One query returns at most 2000 postings (and total is capped at 2000, set only on page 1): above that the board is split by a partitioning facet (jobFamilyGroup etc.) and the union is checked against the timeType facet sum. Paging is resumable: progress is checkpointed in sources.crawl_checkpoint every 25 pages and a failed crawl resumes there (checkpoints expire after 2h). Descriptions need one request per job (first crawl of a 3k-job tenant ~50 min at 1 req/s, progress logged every 100); later crawls only fetch new/retitled jobs."
+  notes: "Undocumented but public CXS JSON. One query returns at most 2000 postings (and total is capped at 2000, set only on page 1): above that the board is split by a partitioning facet (jobFamilyGroup etc.) and the union is checked against the timeType facet sum. Paging is resumable: progress is checkpointed in sources.crawl_checkpoint every 25 pages and a failed crawl resumes there (checkpoints expire after 2h). 2026-11-29: *.myworkdayjobs.com boards answered HTTP 429 (NVIDIA hosted and local; CrowdStrike and Adobe local), so NVIDIA (last success 2026-11-10) currently fails and no second working example could be verified; PwC (myworkdaysite.com) works. NVIDIA was retired from the hosted demo. Descriptions need one request per job (first crawl of a 3k-job tenant ~50 min at 1 req/s, progress logged every 100); later crawls only fetch new/retitled jobs."
 
 - name: Zoho Recruit
   key: zoho
@@ -1139,7 +1139,7 @@
   type: jobboard
   status: done
   connector: jobindex.connectors.careersitecloud
-  partial: "one customer site found (WPP); its boards are agency views, and lists over one page are refused when the site's order shifts between pages"
+  partial: "one customer site found (WPP); its boards are agency views, and lists over one page are refused when the site's order shifts between pages; verified from a local machine, but the site answers HTTP 403 to the hosted crawler's datacenter IPs, so the hosted demo does not crawl it"
   public_api: "no"
   api: "GET {site}/{view} or {site}/search?qs_search_job=page%3d{n} (server-rendered, 20 per page, total in h1.total-jobs) + job pages /job-{id}-{slug} (JSON-LD JobPosting)"
   url_patterns: ["{site}.careersitecloud.com/{view}[/{n}]", "{site}.careersitecloud.com/search", "{site}.careersitecloud.com/job-{24 hex id}-{slug}", "custom domains with assets on cloudfront.careersitecloud.com / atl-csc.s3.amazonaws.com"]
