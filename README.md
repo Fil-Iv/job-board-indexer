@@ -147,10 +147,10 @@ for every example board, plus the plan for the remaining platforms (`coverage/pl
 | Trakstar Hire | `jsapi.recruiterbox.com/v1/openings?client_name={company}` | Former Recruiterbox |
 | Workable | `apply.workable.com/api/v1/widget/accounts/{account}?details=true` | One request |
 | Workday | `POST {host}/wday/cxs/{tenant}/{site}/jobs` + detail | 20/page, 2000-result cap split by facets, **resumable** |
-| Dayforce | `jobs.dayforcehcm.com/{lang}/{tenant}/{portal}` | Headless browser (`jobindex/browser.py`) |
-| jobBoardHQ | `{board}/search` | Headless browser; only boards the site lists in full (≤ 1,000 jobs) |
-| ejobsitesoftware.com | board feed | Only boards with < 200 jobs (the feed's cap) |
-| WP Job Manager | `{site}/wp-json/wp/v2/job-listings` | WordPress REST API |
+| Dayforce | `jobs.dayforcehcm.com/{locale}/{namespace}/{site}` (headless browser) | Reads the job-search responses the page receives; checked against the site's total |
+| jobBoardHQ | `{board}/search` (headless browser) + JSON-LD job pages | Only boards the site lists in full (≤ 1,000 jobs) |
+| ejobsitesoftware.com | `{board}/rss/job.php` + JSON-LD job pages | Feed capped at 200 items: bigger boards fail the crawl |
+| WP Job Manager | `{site}/wp-json/wp/v2/job-listings` | WordPress REST API, 100/page; filled positions dropped |
 
 Platforms without a usable API use the **generic sitemap + JSON-LD connector**
 (`jobindex/connectors/generic_jsonld.py`): job URLs from the board's sitemap, one request
