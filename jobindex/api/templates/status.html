@@ -78,7 +78,9 @@
 
   <section class="panel" id="sources">
     <h2>Latest run per source ({{ latest|length }})</h2>
-    <p class="note">Failed first, then by platform.</p>
-    {{ runs_table(latest) }}
+    <details>
+      <summary>Show all {{ latest|length }} sources (failed first, then by platform)</summary>
+      {{ runs_table(latest) }}
+    </details>
   </section>
 {% endblock %}

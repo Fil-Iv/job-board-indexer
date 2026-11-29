@@ -283,14 +283,13 @@ boards) do not hold up the queue; the CPU cost is small.
 **The hosted demo is capped by the free database tier, not by the software.** The same
 code, schema and crawler run in all three setups; only the database size (and so the
 storage limits in the [size budget](#size-budget)) and the crawl cadence change.
-Current demo (2026-11-17): **9,132 open jobs from 101 boards, 57 MB**, as of the last
-finished crawl; the crawl now adding the 278 boards of `demo_sources_extra.yaml` takes it
-to ≈ 48,000 jobs from ≈ 380 employers, ≈ 300 MB.
+Current demo (2026-11-29): **≈ 45,000 open jobs (55,000 postings incl. recently closed)
+from 421 boards, 274 MB** after compaction.
 
 | | Free tier (hosted demo) | Supabase Pro | One VPS |
 |---|---|---|---|
 | Database size | 500 MB (budget ≤ 400 MB) | 8 GB included, more per GB | disk of the VPS (80–240 GB) |
-| Approx. job capacity | ≈ 80,000 postings with the demo limits (4.7 KB each: text ≤ 1,500 chars, no HTML, 14-day closed retention); demo runs ≈ 48,000 | ≈ 1.5 M with the demo limits, ≈ 500,000 with full descriptions and full history (≈ 14 KB each) | ≈ 150,000 open jobs (~1,000 boards) in 3–5 GB, ≈ 1.5 M (~10,000 boards) in 30–50 GB, full text and history |
+| Approx. job capacity | ≈ 80,000 postings with the demo limits (4.7 KB each: text ≤ 1,500 chars, no HTML, 14-day closed retention); demo holds ≈ 55,000 | ≈ 1.5 M with the demo limits, ≈ 500,000 with full descriptions and full history (≈ 14 KB each) | ≈ 150,000 open jobs (~1,000 boards) in 3–5 GB, ≈ 1.5 M (~10,000 boards) in 30–50 GB, full text and history |
 | Monthly cost | €0 (Supabase Free + Vercel Hobby + GitHub Actions on a public repo) | $25 (≈ €23) + usage; Vercel Hobby/Pro; crawler on Actions (€0) or a small VPS (€5–10) | ≈ €10–35 (~1,000 boards), ≈ €30–120 (~10,000 boards) |
 | Crawl frequency | every 6 h (GitHub Actions, ≤ 5 h per run, 4 shards) | every 6 h on Actions; hourly with the `worker` on a small VPS | continuous: hourly per board (Workday/Oracle 4 h), per-platform intervals |
 
@@ -308,7 +307,7 @@ limits that matter (as published by the providers in 2026; check their pricing p
 
 | Service | Free tier | What it means for JobForge |
 |---|---|---|
-| Supabase Free | **500 MB database**, 5 GB egress/month, shared pooler (~15 session connections), 2 free projects per account, no downloadable backups | The [size budget](#size-budget) keeps the demo at ~300 MB; `crawl.yml` fails loudly above 450 MB |
+| Supabase Free | **500 MB database**, 5 GB egress/month, shared pooler (~15 session connections), 2 free projects per account, no downloadable backups | The [size budget](#size-budget) keeps the demo under ~400 MB; `crawl.yml` fails loudly above 450 MB |
 | | **Paused after 7 days without activity** | The 6-hourly crawl keeps it active. If the crawl stops (e.g. disabled workflow), restore the project in the dashboard |
 | Vercel Hobby | Free, **non-commercial use only**; 100 GB transfer/month; function limits (duration, invocations) far above a demo's traffic | Fine for a demo; a commercial service needs Vercel Pro |
 | GitHub Actions | **Free and unlimited on standard runners for public repositories**; job max 6 h; ~20 concurrent jobs | 4 shards × ≤ 5 h every 6 h fits. A **private** repository gets only 2,000 free minutes/month — the crawl alone uses far more (see below) |

@@ -5,7 +5,7 @@ or `curl`; steps 10–11 need Docker and `make` (README, *Quick start*).
 
 **Live demo: <https://job-board-indexer.vercel.app>** (Vercel + Supabase Postgres,
 refreshed by GitHub Actions every 6 h; see [DEPLOY.md](DEPLOY.md), part A). The hosted demo
-indexes ~410 boards (~90 across all platforms + ~270 tech, cybersecurity and
+indexes 421 boards (~90 across all platforms + ~270 tech, cybersecurity and
 remote-first employers + ~50 employers hiring in Bulgaria and under-covered EU countries) with at most 1,000 postings each, so it stays inside the free
 tier ([size budget](OPERATIONS.md#size-budget)); the full audit ran on a local database
 with 43k postings ([CHALLENGE_CHECKLIST.md](CHALLENGE_CHECKLIST.md)).
@@ -80,12 +80,13 @@ Same fields everywhere: title, company, `location_raw` + `city`/`region`/`countr
 ## 6. Deduplication
 
 ```sh
-curl -s "$B/jobs/5632" | python3 -m json.tool
+curl -s "$B/jobs/55451" | python3 -m json.tool
 ```
 
-One opening ("Bank Supported Housing Support Worker", YMCA DownsLink Group, Crawley)
-listed on two job boards on two different platforms (JobBoard.com: Homeless Link, Jobiqo:
-Love Local Jobs); the API returns it once, with both listings in `sources`. Rules and the
+One opening ("Woo Jurist", Omgevingsdienst Flevoland & Gooi- en Vechtstreek, Lelystad) listed on
+two Dutch government job boards (both jobboardsoftware.com); the API returns it once, with both
+listings in `sources`. Postings close and are pruned: if this one is gone, `/stats` still shows the
+merging (`open_openings` below `open_jobs`). Rules and the
 checked merges / near misses: [CONNECTORS.md](CONNECTORS.md#deduplication),
 [CHALLENGE_CHECKLIST.md §4](CHALLENGE_CHECKLIST.md#4-deduplication--).
 
@@ -163,7 +164,7 @@ A new **platform** = one connector module + a test on a saved real response:
 ## 11. Tests and code quality
 
 ```sh
-make test       # ~890 offline tests (fixtures; no network), separate test database
+make test       # ~1,240 offline tests (fixtures; no network), separate test database
 make lint       # ruff check, ruff format --check, mypy --strict
 make test-live  # optional: live tests against 2 real employers per platform
 ```
