@@ -86,7 +86,7 @@ def test_vercel_defaults(monkeypatch: pytest.MonkeyPatch) -> None:
     settings = Settings()
     assert settings.database_null_pool
     assert settings.database_read_only
-    assert settings.api_cache_seconds == 60
+    assert settings.api_cache_seconds == 300
     assert settings.database_statement_timeout_seconds == 20
 
     monkeypatch.setenv("API_CACHE_SECONDS", "0")

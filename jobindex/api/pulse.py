@@ -40,6 +40,9 @@ from jobindex.dedup.keys import company_key
 from jobindex.models import Job, JobStatus, RemoteType, Source
 
 CACHE_SECONDS = 600
+#: The CDN may serve an older copy this long while it fetches a fresh one, so a visitor
+#: after a quiet hour does not wait for the queries.
+STALE_SECONDS = 3600
 TOP_COUNTRIES = 20
 TOP_COMPANIES = 20
 TOP_SALARY_GROUPS = 8
@@ -303,6 +306,6 @@ async def pulse_page(request: Request, session: SessionDep) -> HTMLResponse:
         request, "pulse.html", {"pulse": pulse, "stats": stats, "nav": "pulse"}
     )
     response.headers["Cache-Control"] = (
-        f"public, max-age=0, s-maxage={CACHE_SECONDS}, stale-while-revalidate={CACHE_SECONDS}"
+        f"public, max-age=0, s-maxage={CACHE_SECONDS}, stale-while-revalidate={STALE_SECONDS}"
     )
     return response

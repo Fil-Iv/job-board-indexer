@@ -29,7 +29,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from jobindex.api.browse import search_url
 from jobindex.api.deps import SessionDep
-from jobindex.api.pulse import CACHE_SECONDS, country_name
+from jobindex.api.pulse import CACHE_SECONDS, STALE_SECONDS, country_name
 from jobindex.api.search import SearchParams, group_id, search_filters
 from jobindex.api.ui import form_params
 from jobindex.geo import AREAS, City, city_part, gazetteer, place_key
@@ -233,6 +233,6 @@ async def places_json(request: Request, session: SessionDep) -> JSONResponse:
         data,
         headers={
             "Cache-Control": f"public, max-age=300, s-maxage={CACHE_SECONDS}, "
-            f"stale-while-revalidate={CACHE_SECONDS}"
+            f"stale-while-revalidate={STALE_SECONDS}"
         },
     )

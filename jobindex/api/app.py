@@ -106,7 +106,7 @@ async def cache_control(
         and "cache-control" not in response.headers
     ):
         response.headers["Cache-Control"] = (
-            f"public, max-age=0, s-maxage={seconds}, stale-while-revalidate={seconds * 5}"
+            f"public, max-age=0, s-maxage={seconds}, stale-while-revalidate={seconds * 12}"
         )
     return response
 

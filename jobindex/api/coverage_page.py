@@ -15,7 +15,7 @@ from fastapi.responses import HTMLResponse
 from sqlalchemy import func, select
 
 from jobindex.api.deps import SessionDep
-from jobindex.api.pulse import CACHE_SECONDS
+from jobindex.api.pulse import CACHE_SECONDS, STALE_SECONDS
 from jobindex.api.ui import demo_scale, header_stats, templates
 from jobindex.catalog import catalog
 from jobindex.models import Job, JobStatus, Source
@@ -114,6 +114,6 @@ async def coverage_page(request: Request, session: SessionDep) -> HTMLResponse:
         },
     )
     response.headers["Cache-Control"] = (
-        f"public, max-age=0, s-maxage={CACHE_SECONDS}, stale-while-revalidate={CACHE_SECONDS}"
+        f"public, max-age=0, s-maxage={CACHE_SECONDS}, stale-while-revalidate={STALE_SECONDS}"
     )
     return response

@@ -127,3 +127,12 @@ async def test_free_tier_note_on_the_hosted_demo_only(
         monkeypatch.delenv("VERCEL")
         get_settings.cache_clear()
         places._cache.clear()
+
+
+async def test_robots_txt_keeps_bots_off_search_urls() -> None:
+    transport = httpx.ASGITransport(app=app)
+    async with httpx.AsyncClient(transport=transport, base_url="http://test") as client:
+        response = await client.get("/robots.txt")
+    assert response.status_code == 200
+    assert response.headers["content-type"].startswith("text/plain")
+    assert "Disallow: /*?" in response.text

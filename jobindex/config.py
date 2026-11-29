@@ -34,7 +34,7 @@ class Settings(BaseSettings):
     # s-maxage); 0 = no Cache-Control header.
     api_cache_seconds: int = 0
     # Set to "1" by Vercel at runtime. Switches the defaults of database_null_pool,
-    # database_read_only (both true), api_cache_seconds (60) and
+    # database_read_only (both true), api_cache_seconds (300) and
     # database_statement_timeout_seconds (20) unless set explicitly.
     vercel: bool = False
     # MCP endpoint (jobindex/api/mcp.py): requests per minute per client IP
@@ -128,7 +128,7 @@ class Settings(BaseSettings):
             if "database_read_only" not in explicit:
                 self.database_read_only = True
             if "api_cache_seconds" not in explicit:
-                self.api_cache_seconds = 60
+                self.api_cache_seconds = 300
             if "database_statement_timeout_seconds" not in explicit:
                 self.database_statement_timeout_seconds = 20
             # The hosted demo's crawler (.github/workflows/crawl.yml) caps sources at

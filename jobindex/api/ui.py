@@ -175,6 +175,20 @@ async def favicon() -> Response:
     )
 
 
+#: Query URLs (searches, filtered maps and feeds) cost database queries and there are
+#: endlessly many of them: crawlers get the pages, not every search.
+ROBOTS_TXT = "User-agent: *\nAllow: /\nDisallow: /*?\nDisallow: /mcp\n"
+
+
+@router.get("/robots.txt")
+async def robots_txt() -> Response:
+    return Response(
+        ROBOTS_TXT,
+        media_type="text/plain",
+        headers={"Cache-Control": "public, max-age=86400, s-maxage=604800"},
+    )
+
+
 @router.get("/", response_class=HTMLResponse)
 async def index(
     request: Request,

@@ -17,7 +17,7 @@ from fastapi.responses import HTMLResponse
 from sqlalchemy import func, select
 
 from jobindex.api.deps import SessionDep
-from jobindex.api.pulse import CACHE_SECONDS, country_name
+from jobindex.api.pulse import CACHE_SECONDS, STALE_SECONDS, country_name
 from jobindex.api.search import group_id
 from jobindex.api.ui import header_stats, templates
 from jobindex.geo import AREAS
@@ -41,7 +41,7 @@ def search_url(*parts: str | None) -> str:
 
 def _cached(response: HTMLResponse) -> HTMLResponse:
     response.headers["Cache-Control"] = (
-        f"public, max-age=0, s-maxage={CACHE_SECONDS}, stale-while-revalidate={CACHE_SECONDS}"
+        f"public, max-age=0, s-maxage={CACHE_SECONDS}, stale-while-revalidate={STALE_SECONDS}"
     )
     return response
 
