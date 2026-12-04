@@ -7,6 +7,8 @@ Commands:
                                              platform in coverage/platforms.yaml
     seed-demo --file coverage/demo_sources.yaml
                                              register the boards listed in that file
+    trim-to-cap                              delete open postings beyond each board's cap
+                                             (max_jobs / MAX_JOBS_PER_SOURCE), then VACUUM
     retire-sources --file coverage/demo_sources_retired.yaml
                                              delete the boards listed in that file and
                                              their postings (idempotent)
@@ -45,6 +47,7 @@ import sys
 from collections.abc import Sequence
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
+from typing import Any
 
 import yaml
 from sqlalchemy import delete, func, select
@@ -67,6 +70,8 @@ from jobindex.maintenance import (
     prune,
     recover_abandoned_runs,
     render_db_size,
+    trim_to_caps,
+    vacuum,
     vacuum_full,
 )
 from jobindex.models import FetchRun, FetchStatus, Job, Source
@@ -108,6 +113,11 @@ def _build_parser() -> argparse.ArgumentParser:
         "pause-sources", help="stop crawling the boards listed in a file (deletes nothing)"
     )
     pause.add_argument("--file", type=Path, required=True, help="same format as seed-demo")
+
+    sub.add_parser(
+        "trim-to-cap",
+        help="delete open postings beyond each board's cap (after lowering max_jobs)",
+    )
 
     company = sub.add_parser("set-company", help="set a source's company name")
     company.add_argument("source_id", type=int)
@@ -215,7 +225,12 @@ async def add_source(
     http: HttpClient,
     url: str,
     company_name: str | None,
+    *,
+    max_jobs: int | None = None,
+    sync_max_jobs: bool = False,
 ) -> int:
+    """Register the board at ``url`` (idempotent). ``sync_max_jobs`` (seed files): also
+    set an existing board's ``max_jobs`` to ``max_jobs`` (None = the global cap)."""
     try:
         board = await registry.resolve_url(url, http)
     except FetchError as exc:
@@ -245,6 +260,10 @@ async def add_source(
                 existing.company_name = company_name
                 await session.commit()
                 print(f"  company set to {company_name!r}")
+            if sync_max_jobs and existing.max_jobs != max_jobs:
+                existing.max_jobs = max_jobs
+                await session.commit()
+                print(f"  max_jobs set to {max_jobs if max_jobs is not None else 'the default'}")
             return 0
 
         connector_cls = registry.get(board.platform)
@@ -259,6 +278,7 @@ async def add_source(
             base_url=connector_cls.board_url(board.board_identifier),
             company_name=company_name,
             active=True,
+            max_jobs=max_jobs,
         )
         session.add(source)
         await session.commit()
@@ -292,20 +312,34 @@ async def seed_demo(
     return 1 if failed else 0
 
 
-def load_demo_sources(path: Path) -> list[tuple[str, str | None]]:
-    """``(url, company)`` pairs from a demo sources file (format: see
-    coverage/demo_sources.yaml)."""
+def _demo_entries(path: Path) -> list[dict[str, Any]]:
     data = yaml.safe_load(path.read_text(encoding="utf-8")) or {}
     entries = data.get("sources") if isinstance(data, dict) else None
     if not isinstance(entries, list):
         raise ValueError(f"{path}: expected a top-level 'sources:' list")
-    result: list[tuple[str, str | None]] = []
     for entry in entries:
         if not isinstance(entry, dict) or not isinstance(entry.get("url"), str):
             raise ValueError(f"{path}: every source needs a 'url': {entry!r}")
+        cap = entry.get("max_jobs")
+        if cap is not None and (isinstance(cap, bool) or not isinstance(cap, int) or cap < 1):
+            raise ValueError(f"{path}: max_jobs must be a positive integer: {entry!r}")
+    return entries
+
+
+def load_demo_sources(path: Path) -> list[tuple[str, str | None]]:
+    """``(url, company)`` pairs from a demo sources file (format: see
+    coverage/demo_sources.yaml)."""
+    result: list[tuple[str, str | None]] = []
+    for entry in _demo_entries(path):
         company = entry.get("company")
         result.append((entry["url"], str(company) if company else None))
     return result
+
+
+def load_demo_caps(path: Path) -> dict[str, int]:
+    """``url -> max_jobs`` for the boards of a demo sources file that override
+    ``MAX_JOBS_PER_SOURCE``."""
+    return {e["url"]: e["max_jobs"] for e in _demo_entries(path) if e.get("max_jobs") is not None}
 
 
 #: seed-demo --file fails only when more than this share of the boards fail to register.
@@ -323,12 +357,22 @@ async def seed_from_file(
     resolve must not block the crawl, a broken seed (most boards failing) must."""
     try:
         entries = load_demo_sources(path)
+        caps = load_demo_caps(path)
     except (OSError, ValueError, yaml.YAMLError) as exc:
         print(f"error: {exc}", file=sys.stderr)
         return 2
     failed = 0
     for url, company in entries:
-        if await add_source(session_factory, registry, http, url, company) != 0:
+        added = await add_source(
+            session_factory,
+            registry,
+            http,
+            url,
+            company,
+            max_jobs=caps.get(url),
+            sync_max_jobs=True,
+        )
+        if added != 0:
             failed += 1
     if not failed:
         return 0
@@ -480,6 +524,19 @@ async def run_prune(
         f"{result.fetch_runs} fetch_runs; trimmed {compacted.jobs} descriptions, "
         f"{compacted.job_changes} job_changes values"
     )
+    return 0
+
+
+async def run_trim_to_caps(
+    session_factory: async_sessionmaker[AsyncSession], engine: AsyncEngine
+) -> int:
+    async with session_factory() as session:
+        deleted = await trim_to_caps(session, get_settings().max_jobs_per_source)
+        if deleted:
+            await run_dedup(session)
+    if deleted:
+        await vacuum(engine)
+    print(f"trim-to-cap: deleted {deleted} open posting(s) beyond their board's cap")
     return 0
 
 
@@ -723,6 +780,8 @@ async def _run(args: argparse.Namespace, registry: Registry) -> int:
             return await report_crawl_summary(session_factory, args.since)
         if args.command == "pause-sources":
             return await pause_sources(session_factory, registry, args.file)
+        if args.command == "trim-to-cap":
+            return await run_trim_to_caps(session_factory, engine)
         if args.command == "retire-sources":
             return await retire_sources(session_factory, registry, args.file)
         if args.command == "prune":

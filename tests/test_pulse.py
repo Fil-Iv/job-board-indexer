@@ -177,6 +177,13 @@ async def test_companies_grouped_by_normalised_name_and_capped(
         ("East West Bank", 6, True),  # one company, most common spelling, a source at cap
         ("Acme", 2, False),
     ]
+    # A board with its own, higher cap (sources.max_jobs) is not at its cap.
+    (await session.get(Source, 1)).max_jobs = 10  # type: ignore[union-attr]
+    await session.commit()
+    companies = await pulse._top_companies(session, cap=3, open_openings=8)
+    assert companies[0].capped is False
+    (await session.get(Source, 1)).max_jobs = None  # type: ignore[union-attr]
+    await session.commit()
     # the link finds every spelling
     href = companies[0].href
     assert href == "/?company=EastWest+Bank"

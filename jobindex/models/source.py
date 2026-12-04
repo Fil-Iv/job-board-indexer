@@ -20,6 +20,9 @@ class Source(Base):
     company_name: Mapped[str | None] = mapped_column(String(512))
     base_url: Mapped[str] = mapped_column(Text)
     active: Mapped[bool] = mapped_column(Boolean, default=True, server_default=text("true"))
+    #: At most this many postings are stored for this board; NULL = ``MAX_JOBS_PER_SOURCE``.
+    #: Set from ``max_jobs`` in coverage/demo_sources*.yaml by ``seed-demo --file``.
+    max_jobs: Mapped[int | None] = mapped_column(Integer)
     last_success_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     last_failure_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     consecutive_failures: Mapped[int] = mapped_column(Integer, default=0, server_default=text("0"))

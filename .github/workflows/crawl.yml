@@ -106,6 +106,9 @@ jobs:
           python -m jobindex.cli seed-demo --file coverage/demo_sources_extra.yaml
           # Boards the hosted crawler is refused on: deactivated, nothing deleted.
           python -m jobindex.cli pause-sources --file coverage/demo_sources_paused.yaml
+          # A lowered max_jobs frees space only once the postings beyond it are deleted
+          # (still-listed postings are never closed); before the crawl adds new ones.
+          python -m jobindex.cli trim-to-cap
       - name: Plan shards
         if: ${{ steps.due.outputs.due == 'true' }}
         id: plan

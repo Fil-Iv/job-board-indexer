@@ -189,7 +189,8 @@ async def _crawl(
         # be lower than this.
         listed_ids = {raw.external_id for raw in listed}
         _check_drop(connector, previous, len(listed_ids))
-        listed = cap_postings(listed, existing, get_settings().max_jobs_per_source)
+        cap = source.max_jobs if source.max_jobs is not None else get_settings().max_jobs_per_source
+        listed = cap_postings(listed, existing, cap)
         if connector.needs_detail:
             raw_jobs = await _with_details(connector, source.board_identifier, listed, existing)
         else:

@@ -10,7 +10,7 @@ from datetime import timedelta
 from sqlalchemy import and_, delete, func, or_, select, text, update
 from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession
 
-from jobindex.models import FetchRun, FetchStatus, Job, JobChange, JobStatus
+from jobindex.models import FetchRun, FetchStatus, Job, JobChange, JobStatus, Source
 from jobindex.models.base import utcnow
 
 MB = 1024 * 1024
@@ -193,6 +193,45 @@ async def compact_descriptions(
     )
     await session.commit()
     return CompactResult(jobs, _rowcount(result))
+
+
+async def trim_to_caps(session: AsyncSession, default_cap: int) -> int:
+    """Delete each board's open postings beyond its cap (``sources.max_jobs``, else
+    ``default_cap``; 0 = no cap), keeping the newest, as the crawler's cap does. Returns
+    the number deleted; commits.
+
+    Lowering a cap frees nothing by itself: the crawler never closes a posting that is
+    still listed, so the rows beyond the new cap would stay stored (open, no longer
+    refreshed). They leave the index like a retired board's postings, not as "closed".
+    Run ``dedup`` afterwards (deleted canonical postings leave ``canonical_job_id`` NULL).
+    """
+    cap = func.coalesce(Source.max_jobs, default_cap)
+    newest = func.coalesce(Job.posted_at, Job.first_seen_at)
+    ranked = (
+        select(
+            Job.id,
+            func.row_number()
+            .over(partition_by=Job.source_id, order_by=(newest.desc(), Job.id.desc()))
+            .label("n"),
+            cap.label("cap"),
+        )
+        .join(Source, Source.id == Job.source_id)
+        .where(Job.status == JobStatus.OPEN, cap > 0)
+        .subquery()
+    )
+    beyond = select(ranked.c.id).where(ranked.c.n > ranked.c.cap)
+    result = await session.execute(delete(Job).where(Job.id.in_(beyond)))
+    await session.commit()
+    return _rowcount(result)
+
+
+async def vacuum(engine: AsyncEngine, tables: tuple[str, ...] = ("jobs", "job_changes")) -> None:
+    """Plain VACUUM: makes deleted rows' space reusable by new rows (no lock, no copy;
+    the file does not shrink). Autovacuum would wait for ~20% of the table to be dead."""
+    async with engine.connect() as conn:
+        auto = await conn.execution_options(isolation_level="AUTOCOMMIT")
+        for table in tables:
+            await auto.exec_driver_sql(f"VACUUM (ANALYZE) {table}")
 
 
 async def vacuum_full(

@@ -263,9 +263,10 @@ async def _top_companies(session: AsyncSession, cap: int, open_openings: int) ->
             company_key(company)
             for (company,) in await session.execute(
                 select(Job.company)
+                .join(Source, Source.id == Job.source_id)
                 .where(is_open, *has_company)
-                .group_by(Job.company, Job.source_id)
-                .having(func.count() >= cap)
+                .group_by(Job.company, Job.source_id, Source.max_jobs)
+                .having(func.count() >= func.coalesce(Source.max_jobs, cap))
             )
         }
 

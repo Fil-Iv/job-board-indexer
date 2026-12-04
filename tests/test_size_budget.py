@@ -10,7 +10,7 @@ import pytest
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
-from jobindex.cli import load_demo_sources, main
+from jobindex.cli import load_demo_caps, load_demo_sources, main
 from jobindex.config import get_settings
 from jobindex.connectors.base import RawJob
 from jobindex.connectors.registry import Registry, default_registry
@@ -87,6 +87,75 @@ async def test_cap_keeps_stored_postings_and_never_closes_listed_ones(
     result = await _crawl(session_factory, source_id, fake_registry)
     assert (result.jobs_found, result.jobs_new, result.jobs_closed) == (2, 1, 1)
     assert gone not in await _open_ids(session)
+
+
+async def test_per_source_cap_overrides_the_global_cap(
+    session: AsyncSession,
+    session_factory: Factory,
+    fake_registry: Registry,
+    budget: pytest.MonkeyPatch,
+) -> None:
+    """``sources.max_jobs`` (demo_sources.yaml ``max_jobs``) replaces MAX_JOBS_PER_SOURCE
+    for that board only."""
+    _set(budget, MAX_JOBS_PER_SOURCE="2")
+    source_id = await _source(session)
+    (await session.get(Source, source_id)).max_jobs = 5  # type: ignore[union-attr]
+    await session.commit()
+    FakeConnector.result = [RawJob(external_id=str(i), title="Engineer") for i in range(7)]
+    assert (await _crawl(session_factory, source_id, fake_registry)).jobs_found == 5
+
+
+@pytest.mark.usefixtures("settings_env")
+async def test_trim_to_cap_deletes_open_postings_beyond_the_cap(
+    session: AsyncSession, budget: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """Lowering a cap frees space: open postings beyond it are deleted (newest kept);
+    closed ones are left to ``prune``; boards under their cap are untouched."""
+    _set(budget, MAX_JOBS_PER_SOURCE="3")
+    session.add_all(
+        [
+            Source(id=1, platform="fake", board_identifier="a", base_url="https://a", max_jobs=2),
+            Source(id=2, platform="fake", board_identifier="b", base_url="https://b"),
+        ]
+    )
+    await session.flush()
+    now = utcnow()
+    for source_id, n in ((1, 5), (2, 4)):
+        for i in range(n):
+            session.add(
+                Job(
+                    source_id=source_id,
+                    external_id=str(i),
+                    title="Engineer",
+                    content_hash=str(i),
+                    posted_at=now - timedelta(days=i),
+                )
+            )
+    session.add(
+        Job(
+            source_id=1,
+            external_id="old-closed",
+            title="Engineer",
+            content_hash="c",
+            status=JobStatus.CLOSED,
+        )
+    )
+    await session.commit()
+
+    assert await asyncio.to_thread(main, ["trim-to-cap"]) == 0
+    assert "deleted 4 open posting(s)" in capsys.readouterr().out
+    session.expire_all()
+    rows = await session.execute(select(Job.source_id, Job.external_id).order_by(Job.id))
+    assert [tuple(row) for row in rows] == [
+        (1, "0"),  # board 1: its own cap 2, newest kept
+        (1, "1"),
+        (2, "0"),  # board 2: the global cap 3
+        (2, "1"),
+        (2, "2"),
+        (1, "old-closed"),  # closed: left to prune
+    ]
+    assert await asyncio.to_thread(main, ["trim-to-cap"]) == 0  # idempotent
+    assert "deleted 0 open posting(s)" in capsys.readouterr().out
 
 
 async def test_cap_limits_detail_requests(
@@ -318,10 +387,38 @@ async def test_seed_demo_from_file(
     assert await asyncio.to_thread(main, ["seed-demo", "--file", str(demo)], fake_registry) == 2
 
 
+@pytest.mark.usefixtures("settings_env")
+async def test_seed_demo_sets_max_jobs(
+    tmp_path: Path, fake_registry: Registry, session: AsyncSession
+) -> None:
+    """``max_jobs`` in the file is the board's cap: set on new and existing boards, and
+    removing it from the file goes back to the global cap."""
+    demo = tmp_path / "demo.yaml"
+
+    async def seed(text: str) -> dict[str, int | None]:
+        demo.write_text("sources:\n" + text)
+        assert await asyncio.to_thread(main, ["seed-demo", "--file", str(demo)], fake_registry) == 0
+        session.expire_all()
+        rows = await session.execute(select(Source.board_identifier, Source.max_jobs))
+        return {board: cap for board, cap in rows}
+
+    acme = "  - url: https://jobs.fake.test/acme\n"
+    assert await seed(acme + "    max_jobs: 4000\n") == {"acme": 4000}
+    assert await seed(acme + "    max_jobs: 50\n") == {"acme": 50}  # existing board updated
+    assert await seed(acme) == {"acme": None}
+
+    for bad in ("0", "-1", "lots", "true"):
+        demo.write_text(f"sources:\n{acme}    max_jobs: {bad}\n")
+        assert await asyncio.to_thread(main, ["seed-demo", "--file", str(demo)], fake_registry) == 2
+
+
 def test_committed_demo_sources_file_is_valid() -> None:
     entries = load_demo_sources(ROOT / "coverage" / "demo_sources.yaml")
     assert len(entries) >= 50
     assert len({url for url, _ in entries}) == len(entries)
+    # 2026-12-04: all of PwC (its Sofia jobs), paid for by four boards lowered to 400.
+    caps = load_demo_caps(ROOT / "coverage" / "demo_sources.yaml")
+    assert sorted(caps.values()) == [400, 400, 400, 400, 4000]
 
 
 def test_extra_demo_sources_are_valid_and_new() -> None:
