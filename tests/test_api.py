@@ -302,3 +302,22 @@ async def test_search_page_look(client: httpx.AsyncClient, session: AsyncSession
     for gone in ("Cinzel", "Cormorant", "Uncial", "fantasy", "parchment"):
         assert gone not in html, gone
     assert 'class="tag workplace">remote</span>' in html
+
+
+async def test_search_page_clear_date_and_reset_filters(client: httpx.AsyncClient) -> None:
+    """Date clear link and "Reset filters": shown only when there is something to clear."""
+    html = (await client.get("/", params={"q": "python", "status": "open"})).text
+    assert 'class="clear"' not in html
+    assert 'class="reset"' not in html
+
+    params = {"q": "python", "posted_since": "2026-10-01", "location": "Berlin", "status": "open"}
+    html = (await client.get("/", params=params)).text
+    assert (
+        '<a class="clear" href="/?q=python&amp;location=Berlin&amp;status=open"'
+        ' data-clears="posted_since"'
+    ) in html
+    assert '<a class="reset" href="/?q=python">Reset filters</a>' in html
+
+    html = (await client.get("/", params={"posted_since": "2026-10-01"})).text
+    assert '<a class="clear" href="/"' in html
+    assert '<a class="reset" href="/">Reset filters</a>' in html

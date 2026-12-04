@@ -33,7 +33,12 @@
       </select>
     </label>
     <label>Min. salary <input name="salary_min" inputmode="numeric" value="{{ form.salary_min or '' }}" placeholder="60000"></label>
-    <label>Posted since <input type="date" name="posted_since" value="{{ form.posted_since or '' }}"></label>
+    <label>Posted since
+      <span class="with-clear">
+        <input type="date" name="posted_since" value="{{ form.posted_since or '' }}">
+        {% if clear_date_url %}<a class="clear" href="{{ clear_date_url }}" data-clears="posted_since" aria-label="Clear the posted-since date" title="Clear date">×</a>{% endif %}
+      </span>
+    </label>
     <label>Platform
       <select name="platform">
         <option value="">Any</option>
@@ -47,6 +52,7 @@
         {% for s in ['open', 'closed', 'any'] %}<option value="{{ s }}" {{ 'selected' if params.status.value == s }}>{{ s|capitalize }}</option>{% endfor %}
       </select>
     </label>
+    {% if reset_url %}<a class="reset" href="{{ reset_url }}">Reset filters</a>{% endif %}
   </form>
 
   <p class="summary">
@@ -126,6 +132,16 @@
   // Apply select/date filters immediately; text fields submit on Enter.
   document.querySelectorAll("#search select, #search input[type=date]").forEach(function (el) {
     el.addEventListener("change", function () { el.form.submit(); });
+  });
+  // The date's × is a plain link; with JS it also keeps text typed but not yet submitted.
+  document.querySelectorAll("#search a.clear[data-clears]").forEach(function (a) {
+    a.addEventListener("click", function (event) {
+      var field = document.getElementById("search").elements.namedItem(a.dataset.clears);
+      if (!field) return;
+      event.preventDefault();
+      field.value = "";
+      field.form.submit();
+    });
   });
   // Job cards fade in as they scroll into view (cards above the fold appear at once).
   (function () {

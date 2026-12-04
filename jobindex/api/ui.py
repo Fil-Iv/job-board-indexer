@@ -204,6 +204,13 @@ async def index(
     def page_url(page: int) -> str:
         return "/?" + urlencode({**form, "page": page})
 
+    def url_without(*keys: str) -> str:
+        kept = {k: v for k, v in form.items() if k not in keys}
+        return "/?" + urlencode(kept) if kept else "/"
+
+    # Anything beyond the text query (status=open is the default the form always sends).
+    filtered = any(k != "q" and (k, v) != ("status", "open") for k, v in form.items())
+
     hero = not form and params.page == 1  # the globe / map, on the plain landing page
     briefing: list[dict[str, Any]] = []
     if hero:
@@ -221,6 +228,11 @@ async def index(
             "results": results,
             "stats": stats,
             "page_url": page_url,
+            # Plain links (no JS needed): drop the date filter / every filter but the query.
+            "clear_date_url": url_without("posted_since") if "posted_since" in form else None,
+            "reset_url": ("/?" + urlencode({"q": form["q"]}) if "q" in form else "/")
+            if filtered
+            else None,
             "nav": "search",
             "platform_options": sorted(
                 stats.platforms, key=lambda p: platform_name(p[0]).casefold()
