@@ -35,14 +35,16 @@
     <label>Min. salary <input name="salary_min" inputmode="numeric" value="{{ form.salary_min or '' }}" placeholder="60000"></label>
     <label>Posted since
       <span class="with-clear">
-        <input type="date" name="posted_since" value="{{ form.posted_since or '' }}">
+        {# type=text until focused: Safari shows today's date in an empty date field,
+           which reads like an active filter. #}
+        <input type="{{ 'date' if form.posted_since else 'text' }}" name="posted_since" value="{{ form.posted_since or '' }}" placeholder="Any date" data-date aria-label="Posted since (date)">
         {% if clear_date_url %}<a class="clear" href="{{ clear_date_url }}" data-clears="posted_since" aria-label="Clear the posted-since date" title="Clear date">×</a>{% endif %}
       </span>
     </label>
     <label>Platform
       <select name="platform">
         <option value="">Any</option>
-        {% set known = stats.platforms|map('first')|list %}
+        {% set known = platform_options|map('first')|list %}
         {% for p, n in platform_options %}<option value="{{ p }}" {{ 'selected' if params.platform == p }}>{{ p|platform_name }} ({{ "{:,}".format(n) }})</option>{% endfor %}
         {% if params.platform and params.platform not in known %}<option value="{{ params.platform }}" selected>{{ params.platform|platform_name }}</option>{% endif %}
       </select>
@@ -55,6 +57,9 @@
     {% if reset_url %}<a class="reset" href="{{ reset_url }}">Reset filters</a>{% endif %}
   </form>
 
+  {% if error %}
+  <div class="empty error" role="alert">{{ error }}</div>
+  {% else %}
   <p class="summary">
     {{ "{:,}".format(results.total) }} opening{{ '' if results.total == 1 else 's' }}
     {% if results.pages > 1 %}· page {{ results.page }} of {{ results.pages }}{% endif %}
@@ -105,6 +110,7 @@
     <span>{% if results.page < results.pages %}<a href="{{ page_url(results.page + 1) }}">Next →</a>{% endif %}</span>
   </nav>
   {% endif %}
+  {% endif %}
 
   <section class="panel agents" id="agents">
     <h2>Use JobForge in your AI agent</h2>
@@ -130,8 +136,13 @@
 {% block scripts %}
 <script>
   // Apply select/date filters immediately; text fields submit on Enter.
-  document.querySelectorAll("#search select, #search input[type=date]").forEach(function (el) {
+  document.querySelectorAll("#search select, #search input[data-date]").forEach(function (el) {
     el.addEventListener("change", function () { el.form.submit(); });
+  });
+  // "Posted since" is a text field with an "Any date" placeholder until focused.
+  document.querySelectorAll("#search input[data-date]").forEach(function (el) {
+    el.addEventListener("focus", function () { el.type = "date"; });
+    el.addEventListener("blur", function () { if (!el.value) el.type = "text"; });
   });
   // The date's × is a plain link; with JS it also keeps text typed but not yet submitted.
   document.querySelectorAll("#search a.clear[data-clears]").forEach(function (a) {

@@ -15,7 +15,7 @@ from jobindex import __version__
 from jobindex.api.add_page import router as add_router
 from jobindex.api.browse import router as browse_router
 from jobindex.api.coverage_page import router as coverage_router
-from jobindex.api.deps import SessionDep
+from jobindex.api.deps import QUERY_FAILURES, SEARCH_FAILED, SessionDep, request_deadline
 from jobindex.api.feed import router as feed_router
 from jobindex.api.job_page import router as job_page_router
 from jobindex.api.mcp import router as mcp_router
@@ -39,6 +39,8 @@ from jobindex.api.ui import router as ui_router
 from jobindex.config import get_settings
 from jobindex.db import create_engine, create_session_factory
 from jobindex.models import FetchRun, FetchStatus, Job, JobStatus, RemoteType, Source
+
+logger = logging.getLogger(__name__)
 
 
 @asynccontextmanager
@@ -88,6 +90,21 @@ app.include_router(status_router)
 app.include_router(add_router)
 
 UNCACHED_PATHS = frozenset({"/health"})
+
+
+async def query_failed(request: Request, exc: Exception) -> JSONResponse:
+    """A timed-out or failed query answers 503 with a message, never an empty result
+    that a client (or the CDN) would take for "no matches"."""
+    logger.warning("%s %s failed: %r", request.method, request.url.path, exc)
+    return JSONResponse(
+        {"detail": SEARCH_FAILED},
+        status_code=503,
+        headers={"Cache-Control": "no-store", "Retry-After": "60"},
+    )
+
+
+for _failure in QUERY_FAILURES:
+    app.add_exception_handler(_failure, query_failed)
 
 
 @app.middleware("http")
@@ -227,8 +244,10 @@ async def search_jobs(
     session: SessionDep, params: Annotated[SearchParams, Depends(search_params)]
 ) -> JobSearchOut:
     """One result per opening (deduplicated across sources), newest first, or by
-    relevance when `q` is given. Filters match if any listing of the opening matches."""
-    return await search(session, params)
+    relevance when `q` is given. Filters match if any listing of the opening matches.
+    `503` when the search times out or the database is unavailable."""
+    async with request_deadline():
+        return await search(session, params)
 
 
 @app.get(

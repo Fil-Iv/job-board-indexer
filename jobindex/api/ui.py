@@ -8,6 +8,7 @@ cyan accent, IBM Plex Sans / Mono. The landing page (no filters, page 1) adds a 
 of open jobs with a secondary globe view (``templates/_globe.html``).
 """
 
+import logging
 from dataclasses import dataclass
 from datetime import date, datetime
 from decimal import Decimal, InvalidOperation
@@ -21,7 +22,7 @@ from fastapi.templating import Jinja2Templates
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from jobindex.api.deps import SessionDep
+from jobindex.api.deps import QUERY_FAILURES, SEARCH_FAILED, SessionDep, request_deadline
 from jobindex.api.schemas import SENIORITY_LABELS, EmploymentType, Seniority, StatusFilter
 from jobindex.api.search import SearchParams, group_id, search
 from jobindex.catalog import platform_name, working_platforms
@@ -162,6 +163,8 @@ async def demo_scale(session: AsyncSession, stats: HeaderStats) -> DemoScale | N
     return DemoScale(jobs=stats.open_openings, employers=employers or 0)
 
 
+logger = logging.getLogger(__name__)
+
 router = APIRouter(include_in_schema=False)
 
 FAVICON = (Path(__file__).parent / "static" / "favicon.svg").read_bytes()
@@ -197,8 +200,6 @@ async def index(
     session: SessionDep,
     params: Annotated[SearchParams, Depends(form_params)],
 ) -> HTMLResponse:
-    results = await search(session, params)
-    stats = await header_stats(session)
     form = {k: v for k, v in request.query_params.items() if k != "page" and v}
 
     def page_url(page: int) -> str:
@@ -210,30 +211,53 @@ async def index(
 
     # Anything beyond the text query (status=open is the default the form always sends).
     filtered = any(k != "q" and (k, v) != ("status", "open") for k, v in form.items())
-
     hero = not form and params.page == 1  # the globe / map, on the plain landing page
-    briefing: list[dict[str, Any]] = []
-    if hero:
-        from jobindex.api.places import cached_places  # places imports this module
+    context: dict[str, Any] = {
+        "form": form,
+        "params": params,
+        "page_url": page_url,
+        # Plain links (no JS needed): drop the date filter / every filter but the query.
+        "clear_date_url": url_without("posted_since") if "posted_since" in form else None,
+        "reset_url": ("/?" + urlencode({"q": form["q"]}) if "q" in form else "/")
+        if filtered
+        else None,
+        "nav": "search",
+        "rss_url": "/jobs.rss" + (f"?{urlencode(form)}" if form else ""),
+        "mcp_url": public_url(request, "/mcp"),
+        "remote_types": [r.value for r in RemoteType if r is not RemoteType.UNKNOWN],
+        "employment_types": [e.value for e in EmploymentType],
+        "seniorities": [(s.value, SENIORITY_LABELS[s]) for s in Seniority],
+    }
+    try:
+        async with request_deadline():
+            results = await search(session, params)
+            stats = await header_stats(session)
+            demo = await demo_scale(session, stats)
+            briefing: list[dict[str, Any]] = []
+            if hero:
+                from jobindex.api.places import cached_places  # places imports this module
 
-        countries = (await cached_places(session))["countries"].values()
-        briefing = sorted(countries, key=lambda c: (-c["count"], c["name"]))
+                countries = (await cached_places(session))["countries"].values()
+                briefing = sorted(countries, key=lambda c: (-c["count"], c["name"]))
+    except QUERY_FAILURES:
+        # A slow or failed query is an error, never "0 openings" (2026-12-04: searches
+        # timed out while a crawl loaded the free-tier database).
+        logger.warning("search page failed: %s", request.url.query, exc_info=True)
+        return templates.TemplateResponse(
+            request,
+            "index.html",
+            {**context, "error": SEARCH_FAILED, "platform_options": []},
+            status_code=503,
+            headers={"Cache-Control": "no-store", "Retry-After": "60"},
+        )
 
     return templates.TemplateResponse(
         request,
         "index.html",
         {
-            "form": form,
-            "params": params,
+            **context,
             "results": results,
             "stats": stats,
-            "page_url": page_url,
-            # Plain links (no JS needed): drop the date filter / every filter but the query.
-            "clear_date_url": url_without("posted_since") if "posted_since" in form else None,
-            "reset_url": ("/?" + urlencode({"q": form["q"]}) if "q" in form else "/")
-            if filtered
-            else None,
-            "nav": "search",
             "platform_options": sorted(
                 stats.platforms, key=lambda p: platform_name(p[0]).casefold()
             ),
@@ -243,11 +267,6 @@ async def index(
             if hero or not results.total
             else "/places.json" + (f"?{urlencode(form)}" if form else ""),
             "briefing": briefing,
-            "rss_url": "/jobs.rss" + (f"?{urlencode(form)}" if form else ""),
-            "mcp_url": public_url(request, "/mcp"),
-            "remote_types": [r.value for r in RemoteType if r is not RemoteType.UNKNOWN],
-            "employment_types": [e.value for e in EmploymentType],
-            "seniorities": [(s.value, SENIORITY_LABELS[s]) for s in Seniority],
-            "demo": await demo_scale(session, stats),
+            "demo": demo,
         },
     )

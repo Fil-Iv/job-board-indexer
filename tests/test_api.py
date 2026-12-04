@@ -1,13 +1,18 @@
+import asyncio
 from collections.abc import AsyncIterator
 from datetime import UTC, datetime
 from decimal import Decimal
 
 import httpx
 import pytest
+from sqlalchemy.exc import OperationalError
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
+from jobindex.api import app as app_module
 from jobindex.api import search as search_module
+from jobindex.api import ui as ui_module
 from jobindex.api.app import app
+from jobindex.config import get_settings
 from jobindex.dedup import run_dedup
 from jobindex.models import FetchRun, FetchStatus, Job, JobStatus, RemoteType, Source
 
@@ -321,3 +326,54 @@ async def test_search_page_clear_date_and_reset_filters(client: httpx.AsyncClien
     html = (await client.get("/", params={"posted_since": "2026-10-01"})).text
     assert '<a class="clear" href="/"' in html
     assert '<a class="reset" href="/">Reset filters</a>' in html
+
+
+async def test_search_page_posted_since_is_text_until_focused(client: httpx.AsyncClient) -> None:
+    """Safari shows today's date in an empty date field: empty, it is a text field."""
+    html = (await client.get("/", params={"q": "python"})).text
+    assert (
+        '<input type="text" name="posted_since" value="" placeholder="Any date" data-date' in html
+    )
+    html = (await client.get("/", params={"posted_since": "2026-10-01"})).text
+    assert '<input type="date" name="posted_since" value="2026-10-01"' in html
+
+
+@pytest.mark.parametrize(
+    "failure", [TimeoutError(), OperationalError("SELECT", {}, Exception("statement timeout"))]
+)
+async def test_failed_search_is_an_error_not_zero_results(
+    client: httpx.AsyncClient, monkeypatch: pytest.MonkeyPatch, failure: Exception
+) -> None:
+    """A slow or failed query answers 503 with a message, never "0 openings"."""
+
+    async def fail(*args: object, **kwargs: object) -> None:
+        raise failure
+
+    monkeypatch.setattr(ui_module, "search", fail)
+    monkeypatch.setattr(app_module, "search", fail)
+
+    page = await client.get("/", params={"q": "python", "location": "Sofia"})
+    assert page.status_code == 503
+    assert page.headers["cache-control"] == "no-store"
+    assert "did not finish" in page.text
+    assert "0 openings" not in page.text
+    assert "No openings match" not in page.text
+    assert 'value="Sofia"' in page.text  # the form keeps the search
+
+    api = await client.get("/jobs", params={"q": "python", "location": "Sofia"})
+    assert api.status_code == 503
+    assert api.headers["cache-control"] == "no-store"
+    assert "did not finish" in api.json()["detail"]
+
+
+async def test_search_past_the_request_deadline_is_an_error(
+    client: httpx.AsyncClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    async def slow(*args: object, **kwargs: object) -> None:
+        await asyncio.sleep(5)
+
+    monkeypatch.setattr(get_settings(), "request_deadline_seconds", 0.05)
+    monkeypatch.setattr(ui_module, "search", slow)
+    monkeypatch.setattr(app_module, "search", slow)
+    assert (await client.get("/", params={"q": "python"})).status_code == 503
+    assert (await client.get("/jobs", params={"q": "python"})).status_code == 503

@@ -29,13 +29,17 @@ class Settings(BaseSettings):
     # works behind a transaction pooler). On Vercel 20 s, below the function's limit, so
     # a query the client has given up on does not keep the database busy.
     database_statement_timeout_seconds: float | None = None
+    # A whole page / API request gives up after this long and answers 503 with an error
+    # (never an empty result). On Vercel 25 s, below the function's 30 s limit.
+    request_deadline_seconds: float | None = None
 
     # API responses (not /health) may be cached this long by a CDN (Cache-Control
     # s-maxage); 0 = no Cache-Control header.
     api_cache_seconds: int = 0
     # Set to "1" by Vercel at runtime. Switches the defaults of database_null_pool,
-    # database_read_only (both true), api_cache_seconds (300) and
-    # database_statement_timeout_seconds (20) unless set explicitly.
+    # database_read_only (both true), api_cache_seconds (300),
+    # database_statement_timeout_seconds (20) and request_deadline_seconds (25) unless
+    # set explicitly.
     vercel: bool = False
     # MCP endpoint (jobindex/api/mcp.py): requests per minute per client IP
     # (per function instance on Vercel).
@@ -131,6 +135,8 @@ class Settings(BaseSettings):
                 self.api_cache_seconds = 300
             if "database_statement_timeout_seconds" not in explicit:
                 self.database_statement_timeout_seconds = 20
+            if "request_deadline_seconds" not in explicit:
+                self.request_deadline_seconds = 25
             # The hosted demo's crawler (.github/workflows/crawl.yml) caps sources at
             # this many postings; the API never crawls, it only explains the cap on
             # /pulse. tests/test_vercel.py keeps the two defaults equal.
