@@ -312,7 +312,7 @@ limits that matter (as published by the providers in 2026; check their pricing p
 | | **Paused after 7 days without activity** | The 6-hourly crawl keeps it active. If the crawl stops (e.g. disabled workflow), restore the project in the dashboard |
 | Vercel Hobby | Free, **non-commercial use only**; 100 GB transfer/month; function limits (duration, invocations) far above a demo's traffic | Fine for a demo; a commercial service needs Vercel Pro |
 | GitHub Actions | **Free and unlimited on standard runners for public repositories**; job max 6 h; ~20 concurrent jobs | 4 shards × ≤ 5 h every 6 h fits. A **private** repository gets only 2,000 free minutes/month — the crawl alone uses far more (see below) |
-| | Scheduled workflows are **disabled after 60 days without repository activity** (public repos); cron runs can start late under load | Push a commit (or re-enable the workflow in the Actions tab) at least every 60 days, otherwise crawling stops and Supabase pauses a week later |
+| | Scheduled workflows are **disabled after 60 days without repository activity** (public repos); cron runs can start hours late or be dropped under load (the crawl cron fires every 30 min for that reason) | Push a commit (or re-enable the workflow in the Actions tab) at least every 60 days, otherwise crawling stops and Supabase pauses a week later |
 
 ### Paid upgrade path
 

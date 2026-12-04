@@ -119,8 +119,9 @@ Do **not** use the "Direct connection" string: it is IPv6-only on the free tier.
    coverage/demo_sources\*.yaml**, **Run workflow**. The first run registers ~410 boards and
    crawls them (expect 30–90 min; Jobiqo boards are slow on purpose: `Crawl-delay: 10`).
    The run page shows a **summary** with counts per platform and the database size.
-8. From now on `crawl` runs every 6 hours (cron `17 */6 * * *`, UTC). The two runs never
-   overlap (concurrency group `crawl`).
+8. From now on `crawl` runs about every 6 hours: the cron fires every 30 min (`:17`, `:47`
+   UTC; GitHub drops many scheduled events) and `crawl-due` skips runs until the last crawl
+   is 5.5 h old. The two runs never overlap (concurrency group `crawl`).
 9. **CI**: `ci` runs `make lint` and `make test` on every push and pull request; no
    secrets needed.
 

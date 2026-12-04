@@ -1,9 +1,10 @@
 # Crawl every active source into the hosted database (Supabase), about every 6 hours.
 #
-# The cron fires every 2 h and `crawl-due` skips the run unless the last crawl started at
-# least 5.5 h ago: GitHub delays scheduled events by up to hours and sometimes drops them
-# (2026-11-17: the 12:17 run never started, others started ~1.5 h late), so a single
-# 6-hourly cron left gaps of 12 h and more. Manual runs always crawl.
+# The cron fires every 30 min and `crawl-due` skips the run (~25 s) unless the last crawl
+# started at least 5.5 h ago: GitHub delays scheduled events by up to hours and drops most
+# of them under load (2026-11-17: the 12:17 run never started; 2026-11-30 – 12-04 the
+# 2-hourly cron delivered ~1 event a day, so crawls were 17–27 h apart). Each extra slot
+# is another chance to be delivered. Manual runs always crawl.
 #
 #   plan      -> recovers runs left 'running' by killed jobs, splits the sources into
 #                shards (all sources of a platform in one shard: per-host rate limits)
@@ -19,7 +20,9 @@ name: crawl
 
 on:
   schedule:
-    - cron: "17 */2 * * *" # every 2 h, off the hour; crawl-due keeps the cadence at ~6 h
+    # Off the hour (GitHub's busiest minute); crawl-due keeps the cadence at ~6 h.
+    - cron: "17 * * * *"
+    - cron: "47 * * * *"
   workflow_dispatch:
     inputs:
       seed:
